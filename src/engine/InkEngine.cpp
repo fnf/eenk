@@ -221,6 +221,7 @@ bool InkEngine::choose(size_t index) {
   if (_autoCheckpoint && !_saveManager.getSaveFilePath().empty()) {
     triggerCheckpoint("", /*nonFatal=*/true);
   }
+  saveUndoPoint();
   _displayManager.markHistoryOld();
   ink::g_ink_has_jmp_buf = true;
   if (setjmp(ink::g_ink_jmp_buf) != 0) {
@@ -235,6 +236,32 @@ bool InkEngine::choose(size_t index) {
   }
   _state = State::RUNNING_TEXT;
   return true;
+}
+
+void InkEngine::saveUndoPoint() {
+  if (!_storyManager.runner()) {
+    return;
+  }
+  // Free cached glyphs first: streamSnapshotTo needs small transient buffers
+  // (~10-15KB for large gamebooks) and the glyph cache fragments the heap.
+  _displayManager.clearFontCache();
+
+  size_t snapLen = _storyManager.computeSnapshotSize();
+  if (snapLen == 0 || snapLen > StorySaveManager::kMaxUndoSnapLen) {
+    return;
+  }
+
+  _saveManager.saveUndoStreaming(
+      snapLen, _displayManager.getHistory(),
+      [this](IFileWriter &w) -> size_t {
+        return _storyManager.streamSnapshotTo(w);
+      });
+
+  if (!_saveManager.writeUndoFile(_storage)) {
+    // Non-fatal by design: the choice still goes through, only the undo
+    // slot stays empty (or keeps its previous content).
+    printf("[InkEngine] Undo snapshot write failed (non-fatal)\n");
+  }
 }
 
 void InkEngine::triggerCheckpoint(const std::string &checkpointTitle,
