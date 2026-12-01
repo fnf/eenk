@@ -153,14 +153,6 @@ If you want players to always be able to step back to the previous decision poin
 - Rewinding returns the player to the exact decision screen before that choice — including from story/death endings — and survives sleep and reboot.
 - Because automatic checkpoints share the unnamed `# CHECKPOINT` slot, each choice overwrites any manual unnamed `# CHECKPOINT`. Named chapters (`# CHECKPOINT: <Title>`) still coexist normally and are pruned if the player rewinds to an earlier choice.
 
-### Undo last choice (automatic, no tags needed)
-
-Independently of checkpoints, eenk automatically snapshots the story **before every choice** the player confirms. The Story Menu therefore always offers **`Undo last choice`** (after the first choice), which returns to the previous decision point — including from death endings, with no authoring required.
-
-- Single level: undoing consumes the slot; the next confirmed choice re-arms it.
-- The snapshot survives save-and-exit and reboot (stored next to the save file).
-- Design implication: you no longer need defensive `# CHECKPOINT`s before every risky branch — reserve them for meaningful milestones. Undo covers the "oops, wrong corridor" case universally.
-
 ## Building with eenky
 
 eenky compiles your `.ink` files into a `.eenk` package file optimized for the eenk hardware. It uses a customized compiler pipeline (`inklecate` -> `inkcpp_cl` -> `eenkPackage`).

@@ -221,7 +221,6 @@ bool InkEngine::choose(size_t index) {
   if (_autoCheckpoint && !_saveManager.getSaveFilePath().empty()) {
     triggerCheckpoint("", /*nonFatal=*/true);
   }
-  saveUndoPoint();
   _displayManager.markHistoryOld();
   ink::g_ink_has_jmp_buf = true;
   if (setjmp(ink::g_ink_jmp_buf) != 0) {
@@ -236,40 +235,6 @@ bool InkEngine::choose(size_t index) {
   }
   _state = State::RUNNING_TEXT;
   return true;
-}
-
-void InkEngine::saveUndoPoint() {
-  if (!_storyManager.runner()) {
-    return;
-  }
-  // Free cached glyphs first: snapshot streaming needs small transient
-  // buffers (~2KB max after piecewise chunking) and the glyph cache
-  // fragments the heap.
-  _displayManager.clearFontCache();
-
-  size_t snapLen = _storyManager.computeSnapshotSize();
-  if (snapLen == 0 || snapLen > StorySaveManager::kMaxUndoSnapLen) {
-    return;
-  }
-
-  // Zero-copy: borrow display history (no ~30KB deque duplication).
-  // Display stays alive through writeUndoFile, so the borrow is safe.
-  _saveManager.saveUndoBorrowed(
-      snapLen, _displayManager.getHistory(),
-      [this](IFileWriter &w) -> size_t {
-        return _storyManager.streamSnapshotTo(w);
-      });
-
-  if (!_saveManager.writeUndoFile(_storage)) {
-    // Non-fatal by design: the choice still goes through, only the undo
-    // slot stays empty (or keeps its previous content).
-    printf("[InkEngine] Undo snapshot write failed (non-fatal)\n");
-#ifdef PLATFORM_ESP32
-    printf("[InkEngine] Undo fail heap: free=%u largest=%u\n",
-           (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT),
-           (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
-#endif
-  }
 }
 
 void InkEngine::triggerCheckpoint(const std::string &checkpointTitle,
